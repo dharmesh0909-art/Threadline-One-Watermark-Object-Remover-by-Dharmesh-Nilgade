@@ -1,0 +1,92 @@
+name: Build Chrome Extension & Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-chrome-extension:
+    name: Build Chrome Extension ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find & Package Chrome Extension
+        run: |
+          echo "Repository contents:"
+          ls -la
+          MANIFEST_PATH=$(find . -maxdepth 3 -name "manifest.json" | head -n 1)
+          if [ -z "$MANIFEST_PATH" ]; then
+            echo "ERROR: manifest.json not found anywhere in this repository!"
+            exit 1
+          fi
+          SRC_DIR=$(dirname "$MANIFEST_PATH")
+          echo "Found extension files in: $SRC_DIR"
+
+          mkdir -p dist-ext
+          cp "$SRC_DIR/manifest.json" "$SRC_DIR/background.js" "$SRC_DIR/studio.html" "$SRC_DIR/studio.js" "$SRC_DIR/lama-engine.js" dist-ext/
+          [ -d "$SRC_DIR/lib" ] && cp -r "$SRC_DIR/lib" dist-ext/ || true
+          [ -d "$SRC_DIR/models" ] && cp -r "$SRC_DIR/models" dist-ext/ || true
+          cd dist-ext && zip -r ../threadline-one-extension.zip .
+
+      - name: Upload Chrome Extension Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Threadline-One-Chrome-Extension
+          path: threadline-one-extension.zip
+
+  build-android-apk:
+    name: Build Android APK (Capacitor 6)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Find & Prepare www folder
+        run: |
+          STUDIO_PATH=$(find . -maxdepth 3 -name "studio.html" | head -n 1)
+          if [ -z "$STUDIO_PATH" ]; then
+            echo "ERROR: studio.html not found anywhere in this repository!"
+            exit 1
+          fi
+          SRC_DIR=$(dirname "$STUDIO_PATH")
+          echo "Found web files in: $SRC_DIR"
+
+          mkdir -p www
+          cp "$SRC_DIR/studio.html" www/index.html
+          cp "$SRC_DIR/studio.js" "$SRC_DIR/lama-engine.js" www/
+          [ -d "$SRC_DIR/lib" ] && cp -r "$SRC_DIR/lib" www/ || true
+          [ -d "$SRC_DIR/models" ] && cp -r "$SRC_DIR/models" www/ || true
+
+      - name: Initialize Capacitor Android Project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Threadline One" "com.threadline.watermarkremover" --web-dir www
+          npx cap add android
+          npx cap sync android
+
+      - name: Build Debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Threadline-One-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
