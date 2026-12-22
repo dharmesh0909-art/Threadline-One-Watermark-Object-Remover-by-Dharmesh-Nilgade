@@ -1,0 +1,173 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Universal Object &amp; Watermark Remover v10.4</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f1f5f9; }
+    header {
+      background: #0f172a; border-bottom: 1px solid #1e293b; padding: 12px 20px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 16px; color: #38bdf8; }
+    .tabs { display: flex; gap: 6px; }
+    .tab-btn {
+      background: #1e293b; color: #cbd5e1; border: 1px solid #334155;
+      padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+    }
+    .tab-btn.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+    main { max-width: 1360px; margin: 14px auto; padding: 0 18px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .layout { display: grid; grid-template-columns: 1fr 310px; gap: 16px; align-items: start; }
+    .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    h2 { margin: 0 0 8px; font-size: 14px; color: #e2e8f0; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: #cbd5e1; margin-bottom: 8px; }
+    input[type="file"], input[type="number"], select {
+      background: #020617; border: 1px solid #334155; color: #f8fafc; padding: 5px 8px; border-radius: 6px; font-size: 12px;
+    }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    button {
+      background: #0284c7; color: #fff; border: none; padding: 7px 11px;
+      border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; }
+    button.success { background: #059669; }
+    button.danger { background: #b91c1c; }
+    button.small { padding: 4px 8px; font-size: 11px; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .canvas-wrap {
+      background: #020617; border-radius: 8px; border: 1px solid #1e293b;
+      padding: 6px; text-align: center; overflow: auto;
+    }
+    canvas#videoCanvas, canvas#imgCanvas {
+      width: auto; height: auto; max-width: 100%; max-height: 540px;
+      display: block; margin: 0 auto; cursor: crosshair; touch-action: none;
+    }
+    .list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 180px; overflow-y: auto; }
+    .list-item {
+      background: #1e293b; border: 1px solid #334155; border-radius: 7px; padding: 6px 8px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px;
+    }
+    .clip-name { font-weight: 600; color: #f8fafc; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status { font-size: 12px; color: #38bdf8; margin-top: 8px; min-height: 16px; }
+    .progress-bar { width: 100%; height: 6px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 6px; display: none; }
+    .progress-fill { height: 100%; width: 0%; background: #10b981; }
+    .badge { font-size: 10px; padding: 2px 7px; border-radius: 99px; background: #064e3b; color: #6ee7b7; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Universal Media Studio v10.4 <span class="badge">Deep-Debugged</span></h1>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="videoTab">Video Studio</button>
+      <button class="tab-btn" data-tab="imageTab">Image Cleaner</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="layout">
+      <div>
+        <section id="videoTab" class="panel active">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <div class="row">
+                <input type="file" id="videoInput" accept="video/*,.mp4,.webm,.mov,.mkv,.ogg" multiple />
+                <label class="row" style="font-size:12px;"><input type="checkbox" id="globalMute" /> Mute</label>
+                <label class="row" style="font-size:12px;"><input type="checkbox" id="applyWmVideo" checked /> Clean Mask</label>
+              </div>
+              <div class="row">
+                <select id="bitrateSel">
+                  <option value="4000000">4 Mbps</option>
+                  <option value="6000000" selected>6 Mbps</option>
+                  <option value="10000000">10 Mbps</option>
+                </select>
+                <button id="previewFrameBtn" class="secondary" disabled>Load Preview</button>
+                <button id="clearClipsBtn" class="danger small" disabled>Clear</button>
+                <button id="exportVideoBtn" class="success" disabled>Export (.webm)</button>
+              </div>
+            </div>
+            <div class="row" style="margin-top:6px;">
+              <a id="downloadVideoLink" style="display:none; color:#34d399; font-weight:700; font-size:13px;" download="cleaned_video_v10.4.webm">Download Cleaned Video</a>
+            </div>
+            <div id="videoStatus" class="status">Add clip(s), click Load Preview, then paint/wand any watermark or unwanted object. Keep this tab open during export.</div>
+            <div id="progressBar" class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+            <div id="clipList" class="list"></div>
+          </div>
+          <div class="card">
+            <div class="canvas-wrap"><canvas id="videoCanvas"></canvas></div>
+          </div>
+        </section>
+
+        <section id="imageTab" class="panel">
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <input type="file" id="imgInput" accept="image/*,.png,.jpg,.jpeg,.webp,.gif,.bmp" />
+              <button id="downloadImgBtn" class="success" disabled>Download Clean PNG</button>
+            </div>
+            <div id="imgStatus" class="status">Upload any image and select objects using Brush, Eraser, Box, or Magic Wand.</div>
+          </div>
+          <div class="card">
+            <div class="canvas-wrap"><canvas id="imgCanvas"></canvas></div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Selection Tools</h2>
+          <div class="field">
+            <label>Active Tool</label>
+            <select id="toolMode">
+              <option value="brush">Freehand Brush (Add to Mask)</option>
+              <option value="eraser">Eraser (Remove from Mask)</option>
+              <option value="box">Rectangle Box (Corner Logo/Text)</option>
+              <option value="wand">Magic Wand (Click Logo/Sparkle)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Brush / Eraser Size: <span id="brushVal">24</span>px</label>
+            <input type="range" id="brushSize" min="6" max="100" step="2" value="24" />
+          </div>
+          <div class="field">
+            <label>Magic Wand Tolerance: <span id="wandVal">32</span></label>
+            <input type="range" id="wandTol" min="5" max="110" step="1" value="32" />
+          </div>
+          <div class="row">
+            <button id="undoBtn" class="secondary small">Undo (Ctrl+Z)</button>
+            <button id="redoBtn" class="secondary small">Redo (Ctrl+Y)</button>
+            <button id="clearMaskBtn" class="danger small">Clear Mask</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Restoration Engine</h2>
+          <div class="field">
+            <label>Inpaint Passes: <span id="passesVal">44</span></label>
+            <input type="range" id="diffPasses" min="10" max="90" step="2" value="44" />
+          </div>
+          <div class="field">
+            <label>Natural Grain Match: <span id="grainVal">2</span></label>
+            <input type="range" id="grainAmt" min="0" max="8" step="1" value="2" />
+          </div>
+          <label class="row" style="font-size:12px; margin-bottom:6px;">
+            <input type="checkbox" id="useTemporal" checked /> Temporal Anti-Flicker (Video EMA)
+          </label>
+          <label class="row" style="font-size:12px; margin-bottom:6px;">
+            <input type="checkbox" id="showMask" checked /> Show Red Mask Overlay
+          </label>
+          <label class="row" style="font-size:12px;">
+            <input type="checkbox" id="bypassClean" /> Compare Original (Before)
+          </label>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="lama-engine.js"></script>
+  <script src="studio.js"></script>
+</body>
+</html>
